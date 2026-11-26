@@ -273,6 +273,36 @@ int amino_live(AminoInstance *in, char *buf, int len) {
     return (n < 0 || n >= len) ? -1 : n;
 }
 
+/* get_param("live_mod"): where the sound has the edit layer's modulated
+ * controls now, the newest sounding voice's, in the parameters' own units
+ * and under their bare keys (the ones chain_params names); {} while that
+ * layer has no voice. The waves are the slots the oscillators play (they
+ * change on a cycle's wrap). Reads fields the render stored: lock-free. */
+int amino_live_mod(AminoInstance *in, char *buf, int len) {
+    int focus = am_clampi((int)(in->g.edit_layer + 0.5f), 1, 4) - 1;
+    const AminoVoice *nv = 0;
+    for (int i = 0; i < AMINO_MAX_VOICES; i++) {
+        const AminoVoice *v = &in->v[i];
+        if (!v->active || v->layer != focus || v->live_on != v->t_on + 1) continue;
+        if (!nv || v->t_on > nv->t_on) nv = v;
+    }
+    if (!nv) return snprintf(buf, (size_t)len, "{}");
+    char pan[32] = "", send[32] = "", lfo1[32] = "", lfo2[32] = "";
+    if (nv->live_pan_mode == 0) snprintf(pan, sizeof pan, ",\"pan\":%.4f", (double)nv->live_pan);
+    if (nv->live_route > 0) snprintf(send, sizeof send, ",\"send\":%.4f", (double)nv->live_send);
+    if (!nv->live_lfo_sync[0]) snprintf(lfo1, sizeof lfo1, ",\"lfo1_rate\":%.4f", (double)nv->live_lfo_rate[0]);
+    if (!nv->live_lfo_sync[1]) snprintf(lfo2, sizeof lfo2, ",\"lfo2_rate\":%.4f", (double)nv->live_lfo_rate[1]);
+    return snprintf(buf, (size_t)len,
+                    "{\"cutoff\":%.3f,\"res\":%.4f,\"osc1_wave\":%d,\"osc2_wave\":%d,"
+                    "\"osc1_semi\":%.3f,\"osc2_semi\":%.3f,\"osc1_level\":%.4f,\"osc2_level\":%.4f,"
+                    "\"dirt\":%.4f,\"drive\":%.4f,\"xmod\":%.4f,\"vol\":%.4f,"
+                    "\"glide\":%.4f%s%s%s%s}",
+                    (double)nv->live_cut, (double)nv->live_res, nv->w1, nv->w2,
+                    (double)nv->live_semi1, (double)nv->live_semi2, (double)nv->live_lv1, (double)nv->live_lv2,
+                    (double)nv->live_dirt, (double)nv->live_drive, (double)nv->live_xmod,
+                    (double)nv->live_vol, (double)nv->live_glide, pan, send, lfo1, lfo2);
+}
+
 /* ------------------------------------------------------------------ params */
 
 static void set_param(void *instance, const char *key, const char *val) {

@@ -1024,6 +1024,9 @@ static void render_voice(AminoInstance *in, AminoVoice *v,
                                                   (double)hz / (double)in->sr, 1.0);
                 }
             }
+            /* live_mod: the free-running rate as the LFO runs it (0..1) */
+            v->live_lfo_sync[k] = sync;
+            v->live_lfo_rate[k] = am_clampf((k == 0 ? p->lfo1_rate : p->lfo2_rate) + rate_mod, 0.0f, 1.0f);
             float val = lfo_step(&v->lfo[k], hz, shape, n, in->sr, &v->rng);
             float fade = k == 0 ? p->lfo1_fade : p->lfo2_fade;
             if (fade > 0.0f) {
@@ -1172,6 +1175,28 @@ static void render_voice(AminoInstance *in, AminoVoice *v,
             am_pan_gains(pan, &v->pan_gl, &v->pan_gr);
             v->pan_in = pan;
         }
+
+        /* live_mod: this slice's controls, in the knobs' units. The
+         * oscillators' semitones carry the pitch modulation (flavour,
+         * vibrato, bend, matrix), not the note or its glide. */
+        v->live_cut = am_clampf(cut, 0.0f, 127.0f);
+        v->live_res = res;
+        v->live_semi1 = am_clampf((float)(int)p->osc1_semi + (pitch_common - v->pitch)
+                                  + mdst[DST_OSC1P] * AMINO_PITCH_RANGE, -48.0f, 48.0f);
+        v->live_semi2 = am_clampf((float)(int)p->osc2_semi + (pitch_common - v->pitch)
+                                  + mdst[DST_OSC2P] * AMINO_PITCH_RANGE, -48.0f, 48.0f);
+        v->live_lv1 = am_clampf(lv1, 0.0f, 1.0f);
+        v->live_lv2 = am_clampf(lv2, 0.0f, 1.0f);
+        v->live_dirt = dlvl;
+        v->live_drive = drv;
+        v->live_xmod = xa;
+        v->live_pan = pan;
+        v->live_pan_mode = pan_mode;  /* the knob is a place only when Fixed */
+        v->live_vol = am_clampf((1.0f - p->amp_vel * (1.0f - vel)) * p->vol * al, 0.0f, 1.0f);
+        v->live_route = route;
+        v->live_send = am_clampf(send_base * (1.0f + mdst[DST_SEND]), 0.0f, 1.0f);
+        v->live_glide = gl;
+        v->live_on = v->t_on + 1;
 
         float dp1 = f1 * 128.0f / (sr * (float)over);
         float dp2 = f2 * 128.0f / (sr * (float)over);

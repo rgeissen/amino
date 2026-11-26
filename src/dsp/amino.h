@@ -79,6 +79,17 @@ typedef struct {
     float out_gl, out_gr;
     float pan_in, pan_gl, pan_gr;  /* cached equal-power gains for pan_in */
     float dc_x, dc_y;              /* DC blocker state (AC-coupled output) */
+    /* Modulation, live: where this voice has its modulated controls now
+     * (the knob plus envelopes, LFOs, matrix, velocity, key follow,
+     * aftertouch, bend, flavour), clamped to the knobs' ranges and in their
+     * units (cutoff in notes 0..127, semi in semitones, the rest 0..1 or
+     * -1..1), the last control slice's; read by get_param("live_mod").
+     * live_on is t_on + 1 once a slice of the current note is rendered. */
+    uint64_t live_on;
+    float live_cut, live_res, live_semi1, live_semi2, live_lv1, live_lv2;
+    float live_dirt, live_drive, live_xmod, live_pan, live_vol, live_send;
+    float live_glide, live_lfo_rate[2];
+    int live_route, live_lfo_sync[2], live_pan_mode;
 } AminoVoice;
 
 typedef struct {
@@ -232,6 +243,7 @@ void amino_all_notes_off(AminoInstance *in);
 /* ---- amino.c ---------------------------------------------------------- */
 void amino_audition(AminoInstance *in, const char *val);
 int  amino_live(AminoInstance *in, char *buf, int len);
+int  amino_live_mod(AminoInstance *in, char *buf, int len);
 
 /* ---- voice.c ---------------------------------------------------------- */
 void amino_voice_init(AminoInstance *in, int vi);

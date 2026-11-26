@@ -807,6 +807,10 @@ int amino_param_get(AminoInstance *in, const char *key, char *buf, int len) {
         return wave_view(in, 2, buf, len);
     if (strcmp(key, "rui_live") == 0)
         return amino_live(in, buf, len);
+    /* Modulation, live: the edit layer's newest voice's modulated
+     * controls in their own units; {} while nothing sounds there */
+    if (strcmp(key, "live_mod") == 0)
+        return amino_live_mod(in, buf, len);
     if (strcmp(key, "rui_poll") == 0) {
         char tmp[96];
         if (in->rui_on)
